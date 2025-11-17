@@ -144,7 +144,6 @@ def _create_earnings_transcript_metadata_table() -> None:
     # Add company info and initialize empty metadata columns
     empty_cols = _create_empty_metadata_columns()
     df_metadata = df_transcript_dates.join(df_sp500, on='ticker').with_columns(**empty_cols)
-
     con = duckdb.connect(f"{project_dir}/metadata.ddb")
     con.execute("CREATE TABLE metadata AS SELECT * FROM df_metadata")
     con.close()
@@ -166,23 +165,18 @@ def add_new_ticker(ticker: str) -> None:
     # Fetch company profile
     profile_url = _build_api_url('profile', symbol=ticker)
     profile_response = requests.get(profile_url, timeout=REQUEST_TIMEOUT).json()
-
     if not profile_response or len(profile_response) == 0:
         raise ValueError(f"Ticker {ticker} not found or API request failed")
-
     df_company_info = pl.DataFrame(profile_response).select(
         pl.col('symbol').alias('ticker'),
         pl.col('companyName').alias('name'),
         'sector'
     )
-
     # Fetch earnings dates
     earnings_url = _build_api_url('earning-call-transcript-dates', symbol=ticker)
     earnings_response = requests.get(earnings_url, timeout=REQUEST_TIMEOUT).json()
-
     if not earnings_response or len(earnings_response) == 0:
         raise ValueError(f"No earnings dates found for ticker {ticker}")
-
     # Parse date once and derive year/quarter from it
     empty_cols = _create_empty_metadata_columns()
     df_earnings_dates = pl.DataFrame(earnings_response).with_columns(
@@ -194,13 +188,11 @@ def add_new_ticker(ticker: str) -> None:
         pl.col('fiscalYear').alias('fiscal_year'),
         pl.col('quarter').alias('fiscal_quarter')
     ).filter(pl.col('transcript_year') >= DEFAULT_START_YEAR).with_columns(**empty_cols)
-
     # Combine company info with earnings dates
     df_new_ticker = df_company_info.join(df_earnings_dates, how='cross').select(
         'ticker', 'transcript_date', 'transcript_year', 'transcript_quarter', 'fiscal_year', 'fiscal_quarter',
         'name', 'sector', 'transcript_path', 'download_timestamp', 'upload_timestamp', 'deleted_timestamp', 'last_updated', 'errors'
     )
-
     con = duckdb.connect(f'{project_dir}/metadata.ddb')
     con.execute("INSERT INTO metadata SELECT * FROM df_new_ticker")
     con.close()
@@ -285,13 +277,11 @@ def download_bulk_transcripts(tickers: Optional[List[str]] = None, skip_existing
 def check_new_transcripts() -> None:
     """
     Checks for new earnings transcripts and adds them to the metadata database
-
     Queries the API for the most recent earnings dates for each ticker, compares
     against existing metadata, and downloads any new transcripts found.
     """
     df_metadata = _query_metadata_ddb()
     existing_tickers = df_metadata.select('ticker').unique().to_series().to_list()
-
     def fetch_latest_earnings_date(ticker: str) -> Optional[Dict[str, Any]]:
         """Fetch the most recent earnings date for a ticker"""
         try:
@@ -303,7 +293,6 @@ def check_new_transcripts() -> None:
         except Exception as e:
             print(f"Failed to fetch earnings date for {ticker}: {e}")
             return None
-
     api_results = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
         futures = [executor.submit(fetch_latest_earnings_date, ticker) for ticker in existing_tickers]
@@ -314,10 +303,8 @@ def check_new_transcripts() -> None:
                     api_results.append(result)
             except Exception as e:
                 print(f"Request failed: {e}")
-
     if not api_results:
         return
-
     # Process API results into standard format
     df_latest_transcripts = pl.DataFrame(api_results).with_columns(
         pl.col('fiscalYear').alias('fiscal_year'),
@@ -333,21 +320,18 @@ def check_new_transcripts() -> None:
     ).drop_nulls().filter(
         pl.col('transcript_date') == pl.col('transcript_date').max().over('ticker')
     ).unique()
-
     # Find new transcripts not in existing metadata
     df_new_transcripts = df_latest_transcripts.join(
         df_metadata,
         on=['ticker', 'transcript_date', 'transcript_year', 'transcript_quarter', 'fiscal_year', 'fiscal_quarter'],
         how='anti'
     )
-
     # If there are new earnings transcripts available
     if len(df_new_transcripts) > 0:
         df_new_with_company_info = df_new_transcripts.join(
             df_metadata.select('ticker', 'name', 'sector'),
             on='ticker'
         ).unique()
-
         con = duckdb.connect(f"{project_dir}/metadata.ddb")
         con.execute("""
             INSERT INTO metadata (ticker, transcript_date, transcript_year, transcript_quarter, fiscal_year, fiscal_quarter, name, sector)
@@ -358,3 +342,44 @@ def check_new_transcripts() -> None:
         download_bulk_transcripts()
 
 
+
+########################################################
+## Adding SP1500
+
+df = _query_metadata_ddb().select('ticker').unique()
+
+url = 'https://financialmodelingprep.com/stable/etf/holdings?symbol=SPTM&apikey=uTIuhuFvimLIWkDUevSQFWg65xNYo6s0'
+response = requests.get(url)
+df_new = pl.DataFrame(response.json())
+
+df_new = df_new.select(pl.col('asset').alias('ticker'))
+
+new_tickers = df_new.join(df, on='ticker',how='anti').to_series().to_list()
+
+failed_tickers = []
+for ticker in new_tickers:
+    try:
+        print(f'adding {ticker}')
+        add_new_ticker(ticker)
+        print(f'added {ticker}')
+    except Exception as e:
+        print(f'failed {ticker}')
+        failed_tickers.append(ticker)
+
+retry_tickers = [i for i in failed_tickers if i != ' ']
+
+failed_tickers2 = []
+for ticker in retry_tickers:
+    try:
+        print(f'adding {ticker}')
+        add_new_ticker(ticker)
+        print(f'added {ticker}')
+    except Exception as e:
+        print(f'failed {ticker}')
+        print(e)
+        failed_tickers2.append(ticker)
+
+df_new.filter(
+    (pl.col('asset') == ' ') |
+        (pl.col('asset').is_in(retry_tickers))
+)

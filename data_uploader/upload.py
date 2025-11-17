@@ -549,13 +549,13 @@ def upload_transcripts_sequential(
 if __name__ == "__main__":
     # Example: Upload all pending transcripts sequentially
 
-    upload_transcripts_sequential(
-        skip_existing=True,
-        max_concurrent=25,  # Concurrent API calls for semantic enrichment
-        max_concurrent_uploads=25,  # Parallel chunk uploads (5-10 recommended)
-        delay_between_chunks=0.5,  # 100ms delay between chunk batches
-        delay_between_transcripts=0.5  # 2 seconds between transcripts
-    )
+    # upload_transcripts_sequential(
+    #     skip_existing=True,
+    #     max_concurrent=30,  # Concurrent API calls for semantic enrichment
+    #     max_concurrent_uploads=25,  # Parallel chunk uploads (5-10 recommended)
+    #     delay_between_chunks=0.5,  # 100ms delay between chunk batches
+    #     delay_between_transcripts=0.5  # 2 seconds between transcripts
+    # )
 
     # Example: Upload specific tickers
     # upload_transcripts_sequential(
@@ -582,9 +582,9 @@ if __name__ == "__main__":
     #     delete_ticker_documents('AAPL', morphik_client, dry_run=False)
 
     # Example: Delete and re-upload all failed transcripts
-    # with Morphik(is_local=True) as morphik_client:
-    #     delete_and_reupload_failed_transcripts(
-    #         morphik_client,
-    #         max_concurrent=20,
-    #         max_concurrent_uploads=5
-    #     )
+    with Morphik(is_local=True) as morphik_client:
+        delete_and_reupload_failed_transcripts(
+            morphik_client,
+            max_concurrent=25,
+            max_concurrent_uploads=25
+        )

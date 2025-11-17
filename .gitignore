@@ -60,5 +60,3 @@ htmlcov/
 *.temp
 .cache/
 
-# Project-specific data directories
-data_ingestion/earnings_transcripts/data/

@@ -9,6 +9,7 @@ dependencies = [
     "docling>=2.61.1",
     "docling-core>=2.50.1",
     "duckdb>=1.4.1",
+    "edgartools>=4.27.1",
     "morphik>=1.0.1",
     "openai>=2.7.1",
     "polars>=1.35.1",
