@@ -558,13 +558,13 @@ if __name__ == "__main__":
     # )
 
     # Example: Upload specific tickers
-    # upload_transcripts_sequential(
-    #     tickers=['CMCSA'],
-    #     skip_existing=True,
-    #     max_concurrent=30,
-    #     max_concurrent_uploads=30,  # Can increase for faster uploads
-    #     delay_between_transcripts=1.0  # 3 seconds between transcripts
-    # )
+    upload_transcripts_sequential(
+        tickers=['CMCSA'],
+        skip_existing=False,
+        max_concurrent=30,
+        max_concurrent_uploads=30,  # Can increase for faster uploads
+        delay_between_transcripts=1.0  # 3 seconds between transcripts
+    )
 
     # Example: Upload just 5 transcripts for testing
     # upload_transcripts_sequential(
@@ -582,9 +582,9 @@ if __name__ == "__main__":
     #     delete_ticker_documents('AAPL', morphik_client, dry_run=False)
 
     # Example: Delete and re-upload all failed transcripts
-    with Morphik(is_local=True) as morphik_client:
-        delete_and_reupload_failed_transcripts(
-            morphik_client,
-            max_concurrent=25,
-            max_concurrent_uploads=25
-        )
+    # with Morphik(is_local=True) as morphik_client:
+    #     delete_and_reupload_failed_transcripts(
+    #         morphik_client,
+    #         max_concurrent=25,
+    #         max_concurrent_uploads=25
+    #     )

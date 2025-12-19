@@ -24,7 +24,7 @@ load_dotenv()
 # Import shared utilities
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
-from shared.api_clients import fmp, edgar
+from shared.api_clients import fmp, edgar_client
 from shared import metadata_manager
 
 # Configuration constants
@@ -231,7 +231,7 @@ def download_bulk_8ks(
     import concurrent.futures
     import json
     # Initialize EdgarTools identity
-    edgar.initialize_edgar_identity()
+    edgar_client.initialize_edgar_identity()
     # Build query for pending downloads
     query = 'SELECT * FROM metadata WHERE accession_number IS NOT NULL'
     if skip_existing:
@@ -260,13 +260,13 @@ def download_bulk_8ks(
         print(f"Downloading {ticker} - {date_str} (EdgarTools)...")
         try:
             # Fetch with EdgarTools
-            filing = edgar.get_filing_by_accession(accession_number)
+            filing = edgar_client.get_filing_by_accession(accession_number)
             if not filing:
                 raise ValueError(f"Filing not found: {accession_number}")
             # Save all exhibits as markdown in the filing directory
-            exhibits = edgar.save_filing_exhibits_as_markdown(filing, filing_dir)
+            exhibits = edgar_client.save_filing_exhibits_as_markdown(filing, filing_dir)
             # Get 8-K metadata
-            filing_metadata = edgar.get_filing_metadata(filing)
+            filing_metadata = edgar_client.get_filing_metadata(filing)
             # Update record
             record['download_timestamp'] = metadata_manager.get_current_timestamp(TIMEZONE)
             record['file_path'] = str(filing_dir / "main.md")  # Store path to main file

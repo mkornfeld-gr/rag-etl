@@ -130,7 +130,7 @@ async def _prepare_single_document_async(doc_path, client, max_concurrent=30):
                     client, full_document, chunk.text, is_first_chunk=False
                 )
 
-        print(f"  Enriching remaining {len(chunks)-1} chunks (max {max_concurrent} concurrent)...")
+        print(f"Enriching remaining {len(chunks)-1} chunks (max {max_concurrent} concurrent)...")
         remaining_contexts = await asyncio.gather(*[
             process_with_semaphore(chunk)
             for chunk in chunks[1:]

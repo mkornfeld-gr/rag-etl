@@ -11,7 +11,9 @@ Uses shared chunking utilities with earnings-specific metadata.
 import os
 from pathlib import Path
 from typing import List, Dict, Any
+from dotenv import load_dotenv
 
+load_dotenv()
 # Import shared utilities
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))

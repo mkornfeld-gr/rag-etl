@@ -1,10 +1,10 @@
 """
-EdgarTools client utilities for SEC 8-K filings
+EdgarTools client utilities for SEC filings (8-K, 10-Q, 10-K)
 
 Provides functions for:
-- Fetching 8-K filings by accession number
+- Fetching filings by accession number
 - Converting filings to markdown
-- Extracting structured 8-K items
+- Extracting structured 8-K items, 10-Q data, and 10-K data
 - Extracting press releases
 - Saving filings to disk
 """
@@ -18,7 +18,6 @@ import json
 def initialize_edgar_identity():
     """
     Initialize SEC identity (required by SEC)
-
     Uses EDGAR_IDENTITY environment variable or falls back to default.
     Format: "Your Name your.email@example.com"
     """
@@ -30,16 +29,15 @@ def initialize_edgar_identity():
 def get_filing_by_accession(accession_number: str) -> Optional[Filing]:
     """
     Get filing by accession number
-
     Args:
         accession_number: SEC accession number (e.g., "0000320193-25-000077")
-
     Returns:
-        Filing object or None if not found or not an 8-K
+        Filing object or None if not found or not supported form type
+        Supports: 8-K, 8-K/A, 6-K, 10-Q, 10-Q/A, 10-K, 10-K/A
     """
     try:
         filing = get_filings().get(accession_number)
-        if filing and filing.form in ['8-K', '8-K/A', '6-K']:
+        if filing and filing.form in ['8-K', '8-K/A', '6-K', '10-Q', '10-Q/A', '10-K', '10-K/A']:
             return filing
         return None
     except Exception as e:
@@ -50,10 +48,8 @@ def get_filing_by_accession(accession_number: str) -> Optional[Filing]:
 def get_filing_markdown(filing: Filing) -> str:
     """
     Get filing content as markdown
-
     Args:
         filing: Filing object
-
     Returns:
         Markdown string
     """
@@ -81,7 +77,6 @@ def extract_8k_items(filing: Filing) -> List[str]:
 def has_press_release(filing: Filing) -> bool:
     """
     Check if filing has press release(s)
-
     Args:
         filing: Filing object
 
@@ -99,10 +94,8 @@ def has_press_release(filing: Filing) -> bool:
 def extract_press_releases(filing: Filing) -> List[Dict[str, Any]]:
     """
     Extract press releases from 8-K filing
-
     Args:
         filing: Filing object
-
     Returns:
         List of dictionaries with press release info:
         - description: Exhibit description
@@ -114,12 +107,10 @@ def extract_press_releases(filing: Filing) -> List[Dict[str, Any]]:
         eight_k = filing.obj()
         if not eight_k.has_press_release:
             return []
-
         releases = []
         for pr in eight_k.press_releases:
             # Get full text content (no truncation)
             pr_text = pr.text()
-
             releases.append({
                 'description': pr.description,
                 'document': pr.document,
@@ -290,3 +281,92 @@ STANDARD_8K_ITEMS = {
     "8.01": "Other Events",
     "9.01": "Financial Statements and Exhibits"
 }
+
+
+########################################################################
+## 10-Q Specific Functions
+########################################################################
+
+def get_10q_metadata(filing: Filing) -> Dict[str, Any]:
+    """
+    Extract 10-Q specific metadata
+
+    Args:
+        filing: Filing object (must be a 10-Q)
+
+    Returns:
+        Dictionary with 10-Q metadata including fiscal period information
+    """
+    try:
+        ten_q = filing.obj()
+
+        return {
+            'accession_number': filing.accession_number,
+            'form': filing.form,
+            'cik': filing.cik,
+            'company': filing.company,
+            'filing_date': filing.filing_date,
+            'fiscal_year': ten_q.fiscal_year if hasattr(ten_q, 'fiscal_year') else None,
+            'fiscal_period': ten_q.fiscal_period if hasattr(ten_q, 'fiscal_period') else None,
+            'period_of_report': ten_q.period_of_report if hasattr(ten_q, 'period_of_report') else None,
+        }
+    except Exception as e:
+        print(f"Error extracting 10-Q metadata from {filing.accession_number}: {e}")
+        return {
+            'accession_number': filing.accession_number,
+            'form': filing.form,
+            'cik': filing.cik,
+            'company': filing.company,
+            'filing_date': filing.filing_date,
+            'fiscal_year': None,
+            'fiscal_period': None,
+            'period_of_report': None,
+        }
+
+
+def save_10q_exhibits_as_markdown(
+    filing: Filing,
+    filing_dir: Path
+) -> List[Dict[str, Any]]:
+    """
+    Save 10-Q/10-K filing as markdown
+
+    Saves only the main document containing all sections (Item 1, Item 2, Item 7 MD&A, etc.).
+    Docling's HybridChunker will intelligently break it up during transformation.
+
+    Note: 10-Q/10-K objects don't expose external attachments through EdgarTools,
+    and all content (MD&A, Risk Factors, Financial Statements, etc.) is included
+    in the main markdown document.
+
+    Args:
+        filing: Filing object (must be a 10-Q or 10-K)
+        filing_dir: Directory for this specific filing (e.g., data/AAPL/2025/2025-05-01/)
+
+    Returns:
+        List of dictionaries with exhibit info:
+        - exhibit_ref: Reference number
+        - exhibit_name: Human-readable name
+        - exhibit_type: Normalized type
+        - file_path: Path to saved file
+        - file_size: Size in characters/bytes
+    """
+    filing_dir = Path(filing_dir)
+    filing_dir.mkdir(parents=True, exist_ok=True)
+
+    exhibits_saved = []
+
+    # Save main 10-Q/10-K form (complete document as markdown)
+    # This includes all sections: Item 1, Item 2, Item 7 (MD&A), Financial Statements, etc.
+    main_markdown = filing.markdown()
+    main_path = filing_dir / "main.md"
+    main_path.write_text(main_markdown, encoding='utf-8')
+
+    exhibits_saved.append({
+        'exhibit_ref': filing.form,
+        'exhibit_name': 'Main Form',
+        'exhibit_type': 'main_form',
+        'file_path': str(main_path),
+        'file_size': len(main_markdown)
+    })
+
+    return exhibits_saved
